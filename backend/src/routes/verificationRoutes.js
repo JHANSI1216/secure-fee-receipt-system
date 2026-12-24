@@ -1,13 +1,16 @@
 const express = require('express');
 const { query } = require('../db/pool');
-const { authenticate, optionalAuth } = require('../middleware/auth');
-const { requirePermission } = require('../middleware/rbac');
+const { authenticate } = require('../middleware/auth');
+const { requireRole } = require('../middleware/rbac');
 const { verifyReceiptProof, formatDateOnly } = require('../services/cryptoService');
 const { generateQrDataUrl } = require('../services/qrService');
 const eidstack = require('../services/eidstackClient');
 const { getClientIp, logAudit, logFailedVerification } = require('../services/auditService');
 
 const router = express.Router();
+
+// Strictly restrict ALL verification endpoints to admin and verifier roles only
+router.use(authenticate, requireRole('admin', 'verifier'));
 
 // Reusable receipt verification engine (checks existence, status, expiration, SHA-256 + HMAC integrity, and logs failures)
 async function performReceiptVerification({ receiptId, expectedFields = null, verificationType = 'RECEIPT_ID', req }) {
@@ -259,22 +262,8 @@ async function performReceiptVerification({ receiptId, expectedFields = null, ve
   };
 }
 
-// Public QR Deep-Link Verification Endpoint (used by /verify?receiptId=...)
-router.get('/public/receipt/:receiptId', optionalAuth, async (req, res, next) => {
-  try {
-    const result = await performReceiptVerification({
-      receiptId: req.params.receiptId,
-      verificationType: 'RECEIPT_QR',
-      req,
-    });
-    res.status(result.status).json(result.payload);
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Authenticated Receipt ID / Claimed-Values Integrity Check
-router.post('/verify-receipt', authenticate, requirePermission('verification:receipt'), async (req, res, next) => {
+// Authenticated Receipt ID / Claimed-Values Integrity Check (admin & verifier only)
+router.post('/verify-receipt', async (req, res, next) => {
   try {
     const { receiptId, amountPaid, rollNumber, verificationType = 'RECEIPT_ID' } = req.body || {};
     const expectedFields = amountPaid !== undefined || rollNumber !== undefined ? { amountPaid, rollNumber } : null;
@@ -291,7 +280,7 @@ router.post('/verify-receipt', authenticate, requirePermission('verification:rec
 });
 
 // Step 4: Create SSI Proof Request (eidStack POST /verification/createproofRequest)
-router.post('/proof-request', authenticate, requirePermission('verification:proof'), async (req, res, next) => {
+router.post('/proof-request', async (req, res, next) => {
   try {
     const { credDefId, attributes, predicates = [], comment = '' } = req.body || {};
     if (!credDefId || !Array.isArray(attributes) || attributes.length === 0) {
@@ -353,7 +342,7 @@ router.post('/proof-request', authenticate, requirePermission('verification:proo
 
 // Step 4: Poll Proof Status (eidStack GET /verification/proofStatus?proofRecordId=...)
 // Enforces PDF 1 rule: Accept ONLY when BOTH verified === true AND issuerTrusted === true!
-router.get('/proof-status', authenticate, requirePermission('verification:proof'), async (req, res, next) => {
+router.get('/proof-status', async (req, res, next) => {
   try {
     const { proofRecordId } = req.query;
     if (!proofRecordId) {
@@ -442,7 +431,7 @@ router.get('/proof-status', authenticate, requirePermission('verification:proof'
 });
 
 // Verification history
-router.get('/history', authenticate, requirePermission('verification:receipt', 'verification:proof'), async (req, res, next) => {
+router.get('/history', async (req, res, next) => {
   try {
     const { outcome, type } = req.query;
     const conds = [];
@@ -472,7 +461,7 @@ router.get('/history', authenticate, requirePermission('verification:receipt', '
 });
 
 // Failed Verification & Fraud Records
-router.get('/failed', authenticate, requirePermission('verification:failed_logs'), async (req, res, next) => {
+router.get('/failed', async (req, res, next) => {
   try {
     const { failureCode, severity } = req.query;
     const conds = [];

@@ -4,43 +4,34 @@ import { useAuth } from '../context/AuthContext';
 
 const NAV_BY_ROLE = {
   admin: [
-    { section: 'Administration' },
+    { section: 'Admin' },
     { to: '/admin', label: 'Dashboard', icon: '⊞', end: true },
     { to: '/admin/users', label: 'Users & Roles', icon: '👥' },
-    { to: '/admin/permissions', label: 'Role Permissions', icon: '🔐' },
-    { to: '/admin/audit-logs', label: 'Audit Logs', icon: '📜' },
-    { section: 'SSI & Receipts' },
+    { section: 'Issuance' },
     { to: '/issuer/schemas', label: 'Schemas & CredDefs', icon: '🧩' },
-    { to: '/issuer/issue', label: 'Receipts & Offers', icon: '🧾' },
-    { to: '/issuer/bulk', label: 'Bulk Issuance', icon: '📤' },
-    { to: '/issuer/templates', label: 'Templates', icon: '🎨' },
-    { to: '/verifier/proof', label: 'Verify Proof / QR', icon: '✓' },
+    { to: '/issuer/issue', label: 'Issue Receipts', icon: '🧾' },
+    { to: '/issuer/templates', label: 'Receipt Templates', icon: '🎨' },
+    { section: 'Verification' },
+    { to: '/verifier/proof', label: 'Verify Credentials', icon: '✓' },
     { to: '/verifier/failed', label: 'Failed Verifications', icon: '⚠' },
   ],
   issuer: [
-    { section: 'Issuance Workspace' },
+    { section: 'Issuer Workspace' },
     { to: '/issuer', label: 'Dashboard', icon: '⊞', end: true },
-    { to: '/issuer/schemas', label: '1-2. Schemas & CredDefs', icon: '🧩' },
+    { to: '/issuer/schemas', label: 'Schemas & CredDefs', icon: '🧩' },
     { to: '/issuer/templates', label: 'Receipt Templates', icon: '🎨' },
-    { to: '/issuer/issue', label: '3. Issue Fee Receipt', icon: '🧾' },
-    { to: '/issuer/bulk', label: 'Bulk Issuance (CSV)', icon: '📤' },
-    { section: 'Monitoring' },
-    { to: '/verifier/failed', label: 'Failed Verifications', icon: '⚠' },
+    { to: '/issuer/issue', label: 'Issue Fee Receipt', icon: '🧾' },
   ],
   verifier: [
     { section: 'Verification Cell' },
     { to: '/verifier', label: 'Dashboard', icon: '⊞', end: true },
-    { to: '/verifier/proof', label: '4. Verify Proof / Receipt', icon: '✓' },
-    { to: '/verifier/failed', label: 'Fraud & Failed Logs', icon: '⚠' },
-    { section: 'Public' },
-    { to: '/verify', label: 'QR Deep-Link Checker', icon: '▣' },
+    { to: '/verifier/proof', label: 'Verify Credentials', icon: '✓' },
+    { to: '/verifier/failed', label: 'Failed Verifications', icon: '⚠' },
   ],
   student: [
     { section: 'Student Portal' },
-    { to: '/student', label: 'Dashboard', icon: '⊞', end: true },
-    { to: '/student/pay', label: 'Pay Fee Online', icon: '₹' },
     { to: '/student/receipts', label: 'My Fee Receipts', icon: '🧾' },
-    { to: '/verify', label: 'Verify a Receipt', icon: '▣' },
+    { to: '/student/pay', label: 'Pay Fee Online', icon: '₹' },
   ],
 };
 
@@ -88,7 +79,7 @@ export default function Layout({ title = 'Portal', children }) {
           <div className="nav-section-label">Account</div>
           <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             <span className="nav-icon">◉</span>
-            <span>Profile &amp; Access</span>
+            <span>Profile</span>
           </NavLink>
         </nav>
 
@@ -97,7 +88,12 @@ export default function Layout({ title = 'Portal', children }) {
             <strong>{user?.full_name}</strong>
             <span>{user?.email}</span>
           </div>
-          <button type="button" className="btn btn-outline btn-sm" style={{ width: '100%', background: 'rgba(255,255,255,0.08)', color: '#fff', borderColor: 'rgba(255,255,255,0.2)' }} onClick={handleLogout}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ width: '100%', background: 'rgba(255,255,255,0.08)', color: '#fff', borderColor: 'rgba(255,255,255,0.2)' }}
+            onClick={handleLogout}
+          >
             Sign Out
           </button>
         </div>
@@ -109,11 +105,8 @@ export default function Layout({ title = 'Portal', children }) {
             <span className="topbar-title">{title}</span>
           </div>
           <div className="topbar-right">
-            <span
-              className={`badge ${systemStatus?.eidstackConfigured ? 'badge-success' : 'badge-warning'}`}
-              title="BCOVRIN Testnet / eidStack API Key Status (kept strictly on server)"
-            >
-              {systemStatus?.eidstackConfigured ? '● eidStack Live' : '● Local Mode (No API Key)'}
+            <span className={`badge ${systemStatus?.eidstackConfigured ? 'badge-success' : 'badge-warning'}`}>
+              {systemStatus?.eidstackConfigured ? '● eidStack Connected' : '● Local Mode'}
             </span>
             <span className="badge badge-role">{user?.role}</span>
           </div>

@@ -7,7 +7,7 @@ export const ROLE_HOME = {
   admin: '/admin',
   issuer: '/issuer',
   verifier: '/verifier',
-  student: '/student',
+  student: '/student/receipts',
 };
 
 export function AuthProvider({ children }) {

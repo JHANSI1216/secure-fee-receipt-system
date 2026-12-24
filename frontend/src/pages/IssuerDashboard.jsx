@@ -23,7 +23,7 @@ export default function IssuerDashboard() {
         </div>
         <div className="btn-row">
           <Link to="/issuer/issue" className="btn btn-primary btn-sm">+ Issue Fee Receipt</Link>
-          <Link to="/issuer/bulk" className="btn btn-outline btn-sm">Bulk CSV Upload</Link>
+          <Link to="/issuer/schemas" className="btn btn-outline btn-sm">Schemas &amp; CredDefs</Link>
         </div>
       </div>
 
@@ -46,10 +46,10 @@ export default function IssuerDashboard() {
           <div className="step-num">3</div>
           <div><h4>Issue OOB Offer</h4><p>QR link or bulk CSV to wallets</p></div>
         </Link>
-        <Link to="/verifier/proof" className="step-card" style={{ textDecoration: 'none' }}>
+        <div className="step-card">
           <div className="step-num">4</div>
-          <div><h4>Verify Proof</h4><p>Selective disclosure + trust registry</p></div>
-        </Link>
+          <div><h4>Verify Proof</h4><p>Admin / Verifier checks wallet proof</p></div>
+        </div>
       </div>
 
       <div className="stats-grid">

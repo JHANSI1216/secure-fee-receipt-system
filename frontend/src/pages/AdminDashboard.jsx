@@ -41,7 +41,7 @@ export default function AdminDashboard() {
         </div>
         <div className="btn-row">
           <Link to="/admin/users" className="btn btn-primary btn-sm">Manage Users</Link>
-          <Link to="/admin/permissions" className="btn btn-outline btn-sm">Role Permissions</Link>
+          <Link to="/verifier/proof" className="btn btn-outline btn-sm">Verify Credentials</Link>
         </div>
       </div>
 
@@ -130,7 +130,6 @@ export default function AdminDashboard() {
       <div className="card mt-4">
         <div className="card-header">
           <h3>Recent Security &amp; Activity Logs</h3>
-          <Link to="/admin/audit-logs" style={{ fontSize: 12.5 }}>Full audit trail →</Link>
         </div>
         <div className="table-wrap">
           <table className="data-table">
