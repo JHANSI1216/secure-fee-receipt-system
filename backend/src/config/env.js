@@ -1,0 +1,38 @@
+const path = require('path');
+const dotenv = require('dotenv');
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const env = {
+  port: Number(process.env.PORT || 5000),
+  nodeEnv: process.env.NODE_ENV || 'development',
+  clientUrl: (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, ''),
+  publicVerifyBaseUrl: (process.env.PUBLIC_VERIFY_BASE_URL || 'http://localhost:5173/verify').replace(/\/+$/, ''),
+
+  databaseUrl: process.env.DATABASE_URL || '',
+  pgHost: process.env.PGHOST || 'localhost',
+  pgPort: Number(process.env.PGPORT || 5432),
+  pgDatabase: process.env.PGDATABASE || 'secure_fee_receipts',
+  pgUser: process.env.PGUSER || 'postgres',
+  pgPassword: process.env.PGPASSWORD || 'postgres',
+
+  jwtSecret: process.env.JWT_SECRET || 'dev-insecure-jwt-secret-change-in-production-32chars',
+  jwtExpiresInSeconds: Number(process.env.JWT_EXPIRES_IN_SECONDS || 28800),
+  otpSecret: process.env.OTP_SECRET || 'dev-insecure-otp-secret-change-in-production',
+  otpExpiresMinutes: Number(process.env.OTP_EXPIRES_MINUTES || 10),
+  receiptHmacSecret: process.env.RECEIPT_HMAC_SECRET || 'dev-insecure-receipt-hmac-secret-change',
+  showDevOtp: String(process.env.SHOW_DEV_OTP || 'true').toLowerCase() === 'true',
+
+  eidstackBaseUrl: (process.env.EIDSTACK_BASE_URL || 'https://e-idstack-multitenant.e-idstack.com/api/v1').replace(/\/+$/, ''),
+  eidstackApiKey: (process.env.EIDSTACK_API_KEY || '').trim(),
+  eidstackIssuanceKey: (process.env.EIDSTACK_ISSUANCE_KEY || process.env.EIDSTACK_API_KEY || '').trim(),
+  eidstackVerificationKey: (process.env.EIDSTACK_VERIFICATION_KEY || process.env.EIDSTACK_API_KEY || '').trim(),
+  eidstackReadKey: (process.env.EIDSTACK_READ_KEY || process.env.EIDSTACK_API_KEY || '').trim(),
+
+  defaultFeeSchemaId: (process.env.DEFAULT_FEE_SCHEMA_ID || '').trim(),
+  defaultFeeCredDefId: (process.env.DEFAULT_FEE_CRED_DEF_ID || '').trim(),
+  defaultInstitutionName: process.env.DEFAULT_INSTITUTION_NAME || 'Department of Computer Science & Engineering (AIML)',
+  receiptValidityDays: Number(process.env.RECEIPT_VALIDITY_DAYS || 365),
+};
+
+module.exports = env;

@@ -1,0 +1,22 @@
+{
+  "name": "secure-fee-receipt-backend",
+  "version": "1.0.0",
+  "description": "Node.js + Express.js + PostgreSQL + eidStack SSI REST API server for Secure Fee Receipt Generation & Verification System",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:init": "node src/db/init.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.13.1",
+    "qrcode": "^1.5.4"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

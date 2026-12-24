@@ -1,0 +1,14 @@
+{
+  "name": "secure-fee-receipt-system",
+  "version": "1.0.0",
+  "description": "Secure Fee Receipt Generation & Verification System (Team 23B-CSM-IDS-7) using React.js, Node.js, Express.js, PostgreSQL, QR Code, REST API, and eidStack (BCOVRIN Testnet + Credo-TS SSI)",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "db:init": "npm --prefix backend run db:init",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "start:backend": "npm --prefix backend start"
+  }
+}
