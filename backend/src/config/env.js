@@ -3,11 +3,14 @@ const dotenv = require('dotenv');
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '';
+const defaultOrigin = vercelHost ? `https://${vercelHost}` : 'http://localhost:5173';
+
 const env = {
   port: Number(process.env.PORT || 5000),
   nodeEnv: process.env.NODE_ENV || 'development',
-  clientUrl: (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, ''),
-  publicVerifyBaseUrl: (process.env.PUBLIC_VERIFY_BASE_URL || 'http://localhost:5173/verify').replace(/\/+$/, ''),
+  clientUrl: (process.env.CLIENT_URL || defaultOrigin).replace(/\/+$/, ''),
+  publicVerifyBaseUrl: (process.env.PUBLIC_VERIFY_BASE_URL || `${defaultOrigin}/verifier/proof`).replace(/\/+$/, ''),
 
   databaseUrl: process.env.DATABASE_URL || '',
   pgHost: process.env.PGHOST || 'localhost',
