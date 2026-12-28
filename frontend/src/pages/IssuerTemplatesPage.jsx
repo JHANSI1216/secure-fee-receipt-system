@@ -111,7 +111,33 @@ export default function IssuerTemplatesPage() {
         <div className="card">
           <div className="card-header">
             <h3>{editingId ? `Edit Template #${editingId}` : 'Create Receipt Template'}</h3>
-            {editingId && <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingId(null)}>New Template</button>}
+            <div className="btn-row">
+              <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                Upload .html File
+                <input
+                  type="file"
+                  accept=".html,.htm"
+                  hidden
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    if (file.size > 50 * 1024) {
+                      setErr(new Error('HTML file must be 50 KB or smaller.'));
+                      return;
+                    }
+                    const text = await file.text();
+                    setForm((f) => ({
+                      ...f,
+                      templateName: f.templateName || file.name.replace(/\.(html?|txt)$/i, ''),
+                      templateContent: text,
+                    }));
+                    setMsg(`Loaded "${file.name}" into the editor. Click Save Template to store it.`);
+                  }}
+                />
+              </label>
+              {editingId && <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingId(null)}>New Template</button>}
+            </div>
           </div>
           <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="form-grid">

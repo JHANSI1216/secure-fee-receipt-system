@@ -9,10 +9,66 @@ import { useAuth } from '../context/AuthContext';
 export default function IssuerDashboard() {
   const { systemStatus } = useAuth();
   const [data, setData] = useState(null);
+  const [tplName, setTplName] = useState('');
+  const [tplHtml, setTplHtml] = useState('');
+  const [tplDefault, setTplDefault] = useState(true);
+  const [uploadingTpl, setUploadingTpl] = useState(false);
+  const [tplMsg, setTplMsg] = useState(null);
+  const [tplErr, setTplErr] = useState(null);
+
+  const loadDashboard = () => {
+    apiRequest('/api/dashboard').then((res) => setData(res.data)).catch(() => {});
+  };
 
   useEffect(() => {
-    apiRequest('/api/dashboard').then((res) => setData(res.data)).catch(() => {});
+    loadDashboard();
   }, []);
+
+  const handleHtmlFilePick = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setTplErr(null);
+    setTplMsg(null);
+    if (file.size > 50 * 1024) {
+      setTplErr('HTML template file must be 50 KB or smaller.');
+      return;
+    }
+    const content = await file.text();
+    setTplHtml(content);
+    if (!tplName.trim()) {
+      setTplName(file.name.replace(/\.(html?|txt)$/i, ''));
+    }
+  };
+
+  const handleUploadTemplate = async (e) => {
+    e.preventDefault();
+    if (!tplHtml) {
+      setTplErr('Please choose an .html or .htm file first.');
+      return;
+    }
+    setUploadingTpl(true);
+    setTplErr(null);
+    setTplMsg(null);
+    try {
+      await apiRequest('/api/templates/receipts', {
+        method: 'POST',
+        body: {
+          templateName: tplName.trim() || 'Uploaded HTML Template',
+          templateVersion: '1.0',
+          templateContent: tplHtml,
+          isDefault: tplDefault,
+        },
+      });
+      setTplMsg(`HTML template "${tplName.trim() || 'Uploaded HTML Template'}" uploaded and saved!`);
+      setTplName('');
+      setTplHtml('');
+      loadDashboard();
+    } catch (err) {
+      setTplErr(err.message);
+    } finally {
+      setUploadingTpl(false);
+    }
+  };
 
   return (
     <Layout title="Issuer Dashboard">
@@ -73,6 +129,39 @@ export default function IssuerDashboard() {
           <div className="stat-value">{data ? `${data.templatesCount} / ${data.bulkJobsCount}` : '—'}</div>
           <div className="stat-hint">HTML &amp; document templates</div>
         </div>
+      </div>
+
+      <div className="card mb-4">
+        <div className="card-header">
+          <h3>Upload HTML Receipt Template</h3>
+          <Link to="/issuer/templates" style={{ fontSize: 12.5 }}>Open Template Editor →</Link>
+        </div>
+        {tplErr && <Alert type="error" onClose={() => setTplErr(null)}>{tplErr}</Alert>}
+        {tplMsg && <Alert type="success" onClose={() => setTplMsg(null)}>{tplMsg}</Alert>}
+        <form onSubmit={handleUploadTemplate} className="form-grid">
+          <div className="field">
+            <label>Select HTML File (.html / .htm, max 50 KB)</label>
+            <input type="file" accept=".html,.htm" required onChange={handleHtmlFilePick} />
+          </div>
+          <div className="field">
+            <label>Template Name</label>
+            <input
+              required
+              value={tplName}
+              onChange={(e) => setTplName(e.target.value)}
+              placeholder="e.g. Semester Fee Receipt 2026"
+            />
+          </div>
+          <div className="field full" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={tplDefault} onChange={(e) => setTplDefault(e.target.checked)} />
+              Set as default receipt layout
+            </label>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={uploadingTpl || !tplHtml}>
+              {uploadingTpl ? 'Uploading…' : 'Upload HTML Template'}
+            </button>
+          </div>
+        </form>
       </div>
 
       <div className="card">
