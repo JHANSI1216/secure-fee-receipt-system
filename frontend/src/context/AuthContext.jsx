@@ -7,7 +7,7 @@ export const ROLE_HOME = {
   admin: '/admin',
   issuer: '/issuer',
   verifier: '/verifier',
-  student: '/student/receipts',
+  student: '/student/pay',
 };
 
 export function AuthProvider({ children }) {
@@ -76,9 +76,15 @@ export function AuthProvider({ children }) {
   };
 
   const checkQrLoginStatus = async (token) => {
-    return apiRequest(`/api/auth/qr/status?token=${encodeURIComponent(token)}`, {
+    const res = await apiRequest(`/api/auth/qr/status?token=${encodeURIComponent(token)}`, {
       auth: false,
     });
+    if (res.data?.status === 'approved' && res.data?.token && res.data?.user) {
+      setToken(res.data.token);
+      setUser(res.data.user);
+      await refreshSystemStatus();
+    }
+    return res;
   };
 
   const requestPasswordReset = async (email, role, humanCheck = {}) => {

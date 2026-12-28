@@ -79,6 +79,7 @@ export default function IssuerDashboard() {
         </div>
         <div className="btn-row">
           <Link to="/issuer/issue" className="btn btn-primary btn-sm">+ Issue Fee Receipt</Link>
+          <Link to="/issuer/bulk" className="btn btn-outline btn-sm">Bulk CSV Upload</Link>
           <Link to="/issuer/schemas" className="btn btn-outline btn-sm">Schemas &amp; CredDefs</Link>
         </div>
       </div>

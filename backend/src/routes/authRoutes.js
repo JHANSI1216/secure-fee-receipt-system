@@ -395,11 +395,11 @@ router.post('/qr/approve', (req, res) => {
   session.status = 'approved';
   res.json({
     success: true,
-    message: `Login approved for ${session.user.email}. Return to your desktop and enter the OTP sent to your email.`,
+    message: `Login approved for ${session.user.email}. You are now signed in on your desktop.`,
   });
 });
 
-// QR Login — Step 3: Desktop polls status -> sends OTP to email once approved
+// QR Login — Step 3: Desktop polls status -> signs user in directly once approved (no OTP)
 router.get('/qr/status', async (req, res, next) => {
   try {
     pruneQrSessions();
@@ -417,13 +417,28 @@ router.get('/qr/status', async (req, res, next) => {
     }
 
     qrLoginSessions.delete(String(token));
-    const otpData = await issueAndSendOtp({ req, user: session.user });
+    await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [session.user.id]);
+    const user = await loadUserWithPermissions(session.user.id);
+    if (!user || !user.is_active) {
+      return res.status(403).json({ success: false, message: 'Account is deactivated.' });
+    }
+    const jwtToken = signJwt({ sub: user.id, role: user.role, email: user.email });
+
+    await logAudit({
+      req,
+      user,
+      action: 'AUTH_LOGIN',
+      entityType: 'user',
+      entityId: user.id,
+      details: { method: 'qr_login' },
+    });
+
     res.json({
       success: true,
       data: {
         status: 'approved',
-        otpRequired: true,
-        ...otpData,
+        token: jwtToken,
+        user,
       },
     });
   } catch (err) {

@@ -3,6 +3,7 @@ import React from 'react';
 const STATUS_STYLE = {
   // Receipt & verification
   ISSUED: 'badge-info',
+  CONFIRMED: 'badge-success',
   ACCEPTED: 'badge-success',
   VALID: 'badge-success',
   REVOKED: 'badge-danger',

@@ -13,6 +13,7 @@ import AdminUsersPage from './pages/AdminUsersPage';
 import IssuerDashboard from './pages/IssuerDashboard';
 import IssuerSchemasPage from './pages/IssuerSchemasPage';
 import IssuerIssuePage from './pages/IssuerIssuePage';
+import IssuerBulkPage from './pages/IssuerBulkPage';
 import IssuerTemplatesPage from './pages/IssuerTemplatesPage';
 
 import VerifierDashboard from './pages/VerifierDashboard';
@@ -44,6 +45,7 @@ export default function App() {
       <Route path="/issuer" element={<ProtectedRoute allowedRoles={['issuer', 'admin']}><IssuerDashboard /></ProtectedRoute>} />
       <Route path="/issuer/schemas" element={<ProtectedRoute allowedRoles={['issuer', 'admin']}><IssuerSchemasPage /></ProtectedRoute>} />
       <Route path="/issuer/issue" element={<ProtectedRoute allowedRoles={['issuer', 'admin']}><IssuerIssuePage /></ProtectedRoute>} />
+      <Route path="/issuer/bulk" element={<ProtectedRoute allowedRoles={['issuer', 'admin']}><IssuerBulkPage /></ProtectedRoute>} />
       <Route path="/issuer/templates" element={<ProtectedRoute allowedRoles={['issuer', 'admin']}><IssuerTemplatesPage /></ProtectedRoute>} />
 
       {/* Verification — STRICTLY Admin and Verifier ONLY */}
@@ -52,7 +54,7 @@ export default function App() {
       <Route path="/verifier/failed" element={<ProtectedRoute allowedRoles={['verifier', 'admin']}><VerifierFailedPage /></ProtectedRoute>} />
 
       {/* Student */}
-      <Route path="/student" element={<Navigate to="/student/receipts" replace />} />
+      <Route path="/student" element={<Navigate to="/student/pay" replace />} />
       <Route path="/student/pay" element={<ProtectedRoute allowedRoles={['student']}><StudentPayPage /></ProtectedRoute>} />
       <Route path="/student/receipts" element={<ProtectedRoute allowedRoles={['student']}><StudentReceiptsPage /></ProtectedRoute>} />
 

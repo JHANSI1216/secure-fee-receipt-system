@@ -124,7 +124,7 @@ async function initDatabase() {
       ['admin', 'Administrator', 'Full system administration, RBAC, users, audit logs, and eidStack health'],
       ['issuer', 'Issuer (Accounts Dept)', 'Create schemas, credential definitions, templates, single & bulk issuance'],
       ['verifier', 'Verifier (Auditor / Cell)', 'Send SSI proof requests, verify QR/ID receipts, inspect fraud logs'],
-      ['student', 'Student (Holder)', 'Pay fees online, receive digital receipts, accept into wallet app'],
+      ['student', 'Student', 'Pay fees online and receive digital receipt QR codes'],
     ];
 
     const roleIds = {};

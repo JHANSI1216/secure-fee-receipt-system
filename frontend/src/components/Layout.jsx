@@ -10,6 +10,7 @@ const NAV_BY_ROLE = {
     { section: 'Issuance' },
     { to: '/issuer/schemas', label: 'Schemas & CredDefs', icon: '🧩' },
     { to: '/issuer/issue', label: 'Issue Receipts', icon: '🧾' },
+    { to: '/issuer/bulk', label: 'Bulk CSV Receipts', icon: '📤' },
     { to: '/issuer/templates', label: 'Receipt Templates', icon: '🎨' },
     { section: 'Verification' },
     { to: '/verifier/proof', label: 'Verify Credentials', icon: '✓' },
@@ -21,6 +22,7 @@ const NAV_BY_ROLE = {
     { to: '/issuer/schemas', label: 'Schemas & CredDefs', icon: '🧩' },
     { to: '/issuer/templates', label: 'Receipt Templates', icon: '🎨' },
     { to: '/issuer/issue', label: 'Issue Fee Receipt', icon: '🧾' },
+    { to: '/issuer/bulk', label: 'Bulk CSV Receipts', icon: '📤' },
   ],
   verifier: [
     { section: 'Verification Cell' },
@@ -30,8 +32,8 @@ const NAV_BY_ROLE = {
   ],
   student: [
     { section: 'Student Portal' },
-    { to: '/student/receipts', label: 'My Fee Receipts', icon: '🧾' },
-    { to: '/student/pay', label: 'Pay Fee Online', icon: '₹' },
+    { to: '/student/pay', label: 'Pay Fee & Generate QR', icon: '₹' },
+    { to: '/student/receipts', label: 'Confirmed QR Receipts', icon: '▣' },
   ],
 };
 

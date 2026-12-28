@@ -415,7 +415,7 @@ router.get('/proof-status', async (req, res, next) => {
         reason: d.reason || (outcome === 'UNTRUSTED_ISSUER'
           ? 'Credential is cryptographically valid, but issuer is NOT in the IDS trust registry.'
           : outcome === 'ABANDONED'
-            ? 'Holder declined or abandoned the proof request.'
+            ? 'Student declined or abandoned the proof request.'
             : 'Cryptographic proof verification failed.'),
         submittedPayload: d,
       });

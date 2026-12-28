@@ -182,18 +182,17 @@ export default function LoginPage() {
     }
   };
 
-  // Tab 2: QR Login -> poll until scanned/approved -> sends OTP to user's email
+  // Tab 2: QR Login -> poll until scanned/approved -> sign in directly (no OTP)
   const pollQr = async (token) => {
     try {
       const res = await checkQrLoginStatus(token);
       const d = res.data;
       setQrState(d.status || 'pending');
 
-      if (d.status === 'approved' && d.otpRequired) {
+      if (d.status === 'approved' && d.user) {
         clearInterval(pollRef.current);
         setQrSession(null);
-        setOtpStage(true);
-        setInfo(d.message);
+        navigate(ROLE_HOME[d.user.role] || '/');
       }
     } catch (err) {
       clearInterval(pollRef.current);
@@ -220,7 +219,7 @@ export default function LoginPage() {
       setEmail(cleanEmail);
       setQrSession(res.data);
       setQrState(res.data.status || 'pending');
-      setInfo('Scan the QR code with your phone camera (or open the approval link) to continue.');
+      setInfo('Scan this QR code with your phone to sign in.');
       if (res.data.qrToken) {
         pollRef.current = setInterval(() => pollQr(res.data.qrToken), 2500);
       }
@@ -330,7 +329,7 @@ export default function LoginPage() {
             </p>
             <ul className="auth-features">
               <li>✓ Login with Email &amp; Password + Human Check + Email OTP</li>
-              <li>✓ Login with QR + Human Check + Email OTP</li>
+              <li>✓ Instant Login with QR + Human Check</li>
               <li>✓ Role validation for Admin, Issuer, Verifier &amp; Student</li>
               <li>✓ Credential verification restricted to Admin &amp; Verifier</li>
             </ul>
@@ -409,7 +408,7 @@ export default function LoginPage() {
               <div className="field">
                 <label>Select Role</label>
                 <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
-                  <option value="student">Student (Holder)</option>
+                  <option value="student">Student</option>
                   <option value="issuer">Issuer (Accounts Dept)</option>
                   <option value="verifier">Verifier (Auditor / Cell)</option>
                   <option value="admin">Admin (Coordinator)</option>
@@ -460,7 +459,7 @@ export default function LoginPage() {
               <div className="field">
                 <label>Select Role</label>
                 <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
-                  <option value="student">Student (Holder)</option>
+                  <option value="student">Student</option>
                   <option value="issuer">Issuer (Accounts Dept)</option>
                   <option value="verifier">Verifier (Auditor / Cell)</option>
                   <option value="admin">Admin (Coordinator)</option>
@@ -555,7 +554,7 @@ export default function LoginPage() {
               <div className="field">
                 <label>Select Role</label>
                 <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
-                  <option value="student">Student (Holder)</option>
+                  <option value="student">Student</option>
                   <option value="issuer">Issuer (Accounts Dept)</option>
                   <option value="verifier">Verifier (Auditor / Cell)</option>
                   <option value="admin">Admin (Coordinator)</option>
@@ -572,7 +571,7 @@ export default function LoginPage() {
                   placeholder="Enter your registered email"
                 />
                 <div className="field-hint">
-                  Generates a Login QR code. Scan &amp; approve it to receive your 6-digit login OTP in your email.
+                  Generates a Login QR code. Scan and approve it with your phone to sign in directly.
                 </div>
               </div>
               {renderHumanVerifyBox()}
@@ -586,11 +585,7 @@ export default function LoginPage() {
             <div className="qr-box">
               <StatusBadge status={qrState || 'pending'} />
               {qrSession.qrDataUrl && <img src={qrSession.qrDataUrl} alt="Login QR Code" />}
-              <div className="mono" style={{ fontSize: 11.5 }}>{qrSession.approveUrl}</div>
               <div className="btn-row" style={{ justifyContent: 'center' }}>
-                <a className="btn btn-outline btn-sm" href={qrSession.approveUrl} target="_blank" rel="noreferrer">
-                  Open Approval Link ↗
-                </a>
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => pollQr(qrSession.qrToken)}>
                   Check Status
                 </button>

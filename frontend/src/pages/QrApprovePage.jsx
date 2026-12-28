@@ -61,7 +61,7 @@ export default function QrApprovePage() {
               <div className="mt-2"><span className="badge badge-role">{info.role}</span></div>
             </div>
             <button type="button" className="btn btn-success" onClick={handleApprove} disabled={busy}>
-              {busy ? 'Approving…' : '✓ Approve Login & Send Email OTP'}
+              {busy ? 'Approving…' : '✓ Approve QR Login'}
             </button>
           </div>
         )}

@@ -9,6 +9,7 @@ const dashboardRoutes = require('./routes/dashboardRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const receiptRoutes = require('./routes/receiptRoutes');
 const schemaRoutes = require('./routes/schemaRoutes');
+const bulkRoutes = require('./routes/bulkRoutes');
 const templateRoutes = require('./routes/templateRoutes');
 const verificationRoutes = require('./routes/verificationRoutes');
 
@@ -44,6 +45,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/receipts', receiptRoutes);
 app.use('/api/ssi', schemaRoutes);
+app.use('/api/bulk', bulkRoutes);
 app.use('/api/templates', templateRoutes);
 app.use('/api/verification', verificationRoutes);
 

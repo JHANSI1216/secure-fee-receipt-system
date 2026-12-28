@@ -244,19 +244,17 @@ export default function StudentPayPage() {
 
       {result?.receipt && (
         <QrModal
-          title={`Receipt Issued — ${result.receipt.receipt_id}`}
+          title={`Payment Confirmed — ${result.receipt.receipt_id}`}
           subtitle={`${result.receipt.fee_type} • INR ${Number(result.receipt.amount_paid).toFixed(2)} • Txn: ${result.payment?.gateway_txn_id || ''}`}
-          qrDataUrl={result.walletQr || result.verifyQr}
-          linkUrl={result.receipt.short_url || result.receipt.verify_url}
-          status={result.receipt.ssi_status}
+          qrDataUrl={result.verifyQr || result.walletQr}
+          status="CONFIRMED"
+          statusLabel="Payment Confirmed & QR Generated"
           extra={
             <div style={{ textAlign: 'center' }}>
-              <Alert type={result.ssi?.issued ? 'success' : 'info'}>
-                {result.ssi?.issued
-                  ? 'Payment confirmed! Scan this QR code with your eidStack Wallet APK to accept your digital fee receipt credential.'
-                  : result.ssi?.message || 'Payment confirmed and receipt generated with SHA-256 + HMAC integrity signature.'}
+              <Alert type="success">
+                Payment confirmed! Your QR code has been generated for verification.
               </Alert>
-              <Link to="/student/receipts" className="btn btn-primary btn-sm">Go to My Fee Receipts →</Link>
+              <Link to="/student/receipts" className="btn btn-primary btn-sm">View Confirmed QR Receipts →</Link>
             </div>
           }
           onClose={() => setResult(null)}

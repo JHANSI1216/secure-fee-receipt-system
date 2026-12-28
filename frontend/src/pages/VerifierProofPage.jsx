@@ -15,34 +15,28 @@ function extractReceiptIdFromQrText(rawText) {
     const fromParam = url.searchParams.get('receiptId');
     if (fromParam) return fromParam.trim();
   } catch {
-    // Not a URL — treat as raw Receipt ID
+    // Not a URL — use raw scanned value
   }
   return text;
 }
 
 export default function VerifierProofPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState('receipt'); // receipt | ssi
+  // Dropdown mode: 'camera' | 'upload' | 'ssi'
+  const [qrMode, setQrMode] = useState('camera');
   const [credDefs, setCredDefs] = useState([]);
 
-  // Receipt QR / ID Verification form
-  const [receiptForm, setReceiptForm] = useState({ receiptId: '', rollNumber: '', amountPaid: '' });
   const [receiptResult, setReceiptResult] = useState(null);
-
-  // Camera / Image QR Scanner state
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const scanLoopRef = useRef(null);
 
-  // Step 4 SSI Proof Request form
+  // SSI Proof Request QR state
   const [credDefId, setCredDefId] = useState('');
   const [selectedAttrs, setSelectedAttrs] = useState(['studentName', 'rollNumber', 'amountPaid', 'status']);
-  const [customAttr, setCustomAttr] = useState('');
-  const [predicate, setPredicate] = useState({ name: '', pType: '>=', pValue: '' });
   const [comment, setComment] = useState('Show your official fee receipt to verify payment status');
-
   const [proofSession, setProofSession] = useState(null);
   const [proofStatus, setProofStatus] = useState(null);
   const [polling, setPolling] = useState(false);
@@ -60,17 +54,17 @@ export default function VerifierProofPage() {
     setScanning(false);
   }, []);
 
-  const runReceiptCheck = useCallback(async ({ receiptId, rollNumber = '', amountPaid = '', verificationType = 'RECEIPT_ID' }) => {
-    const clean = extractReceiptIdFromQrText(receiptId);
+  const verifyQrReceiptId = useCallback(async (rawQrText) => {
+    const clean = extractReceiptIdFromQrText(rawQrText);
     if (!clean) return;
     setErr(null);
     setReceiptResult(null);
     setBusy(true);
     try {
-      const body = { receiptId: clean, verificationType };
-      if (rollNumber.trim()) body.rollNumber = rollNumber.trim();
-      if (amountPaid.trim()) body.amountPaid = amountPaid.trim();
-      const res = await apiRequest('/api/verification/verify-receipt', { method: 'POST', body });
+      const res = await apiRequest('/api/verification/verify-receipt', {
+        method: 'POST',
+        body: { receiptId: clean, verificationType: 'RECEIPT_QR' },
+      });
       setReceiptResult(res.data);
     } catch (e) {
       setErr(e);
@@ -96,17 +90,22 @@ export default function VerifierProofPage() {
   useEffect(() => {
     const fromUrl = searchParams.get('receiptId');
     if (fromUrl) {
-      setTab('receipt');
-      setReceiptForm((prev) => ({ ...prev, receiptId: fromUrl }));
-      runReceiptCheck({ receiptId: fromUrl, verificationType: 'RECEIPT_QR' });
+      verifyQrReceiptId(fromUrl);
     }
-  }, [searchParams, runReceiptCheck]);
+  }, [searchParams, verifyQrReceiptId]);
+
+  const handleModeChange = (nextMode) => {
+    stopCamera();
+    setQrMode(nextMode);
+    setErr(null);
+    setScanNote(null);
+  };
 
   const startCameraScan = async () => {
     setErr(null);
     setScanNote(null);
     if (!('BarcodeDetector' in window)) {
-      setScanNote('Live camera QR scanning requires Chrome/Edge. You can still upload a QR image or paste the QR link/Receipt ID below.');
+      setScanNote('Live camera QR scanning requires Chrome or Edge. Switch the dropdown to "Upload Receipt QR Image" instead.');
       return;
     }
     try {
@@ -129,9 +128,8 @@ export default function VerifierProofPage() {
             if (codes.length > 0 && codes[0].rawValue) {
               const extracted = extractReceiptIdFromQrText(codes[0].rawValue);
               stopCamera();
-              setReceiptForm((prev) => ({ ...prev, receiptId: extracted }));
               setSearchParams({ receiptId: extracted });
-              runReceiptCheck({ receiptId: extracted, verificationType: 'RECEIPT_QR' });
+              verifyQrReceiptId(extracted);
               return;
             }
           } catch {
@@ -155,7 +153,7 @@ export default function VerifierProofPage() {
     setScanNote(null);
 
     if (!('BarcodeDetector' in window)) {
-      setScanNote('QR image decoding in-browser requires Chrome/Edge. Enter the Receipt ID directly instead.');
+      setScanNote('QR image decoding requires Chrome or Edge.');
       return;
     }
 
@@ -169,24 +167,11 @@ export default function VerifierProofPage() {
         return;
       }
       const extracted = extractReceiptIdFromQrText(codes[0].rawValue);
-      setReceiptForm((prev) => ({ ...prev, receiptId: extracted }));
       setSearchParams({ receiptId: extracted });
-      await runReceiptCheck({ receiptId: extracted, verificationType: 'RECEIPT_QR' });
+      await verifyQrReceiptId(extracted);
     } catch (e) {
       setErr({ message: `Failed to decode QR image: ${e.message}` });
     }
-  };
-
-  const verifyReceipt = async (e) => {
-    e.preventDefault();
-    const clean = extractReceiptIdFromQrText(receiptForm.receiptId);
-    setReceiptForm((prev) => ({ ...prev, receiptId: clean }));
-    await runReceiptCheck({
-      receiptId: clean,
-      rollNumber: receiptForm.rollNumber,
-      amountPaid: receiptForm.amountPaid,
-      verificationType: 'RECEIPT_ID',
-    });
   };
 
   const checkProofStatus = async (proofRecordId) => {
@@ -214,18 +199,9 @@ export default function VerifierProofPage() {
     setBusy(true);
     clearInterval(pollRef.current);
     try {
-      const attrs = [...selectedAttrs];
-      if (customAttr.trim()) {
-        customAttr.split(',').map((s) => s.trim()).filter(Boolean).forEach((a) => {
-          if (!attrs.includes(a)) attrs.push(a);
-        });
-      }
-      const predicates = predicate.name.trim() && predicate.pValue !== ''
-        ? [{ name: predicate.name.trim(), pType: predicate.pType, pValue: Number(predicate.pValue) }]
-        : [];
       const res = await apiRequest('/api/verification/proof-request', {
         method: 'POST',
-        body: { credDefId, attributes: attrs, predicates, comment },
+        body: { credDefId, attributes: selectedAttrs, comment },
       });
       setProofSession(res.data);
       setProofStatus({ state: res.data.state || 'request-sent', outcome: 'PENDING' });
@@ -244,88 +220,81 @@ export default function VerifierProofPage() {
   };
 
   return (
-    <Layout title="Verify Credentials & QR (Admin / Verifier Only)">
+    <Layout title="QR Credential Verification (Admin / Verifier Only)">
       <div className="page-header">
         <div>
-          <h1>QR &amp; Credential Verification</h1>
-          <p className="page-subtitle">Scan or upload a Receipt QR, verify by Receipt ID, or send an eidStack SSI Proof Request to a student&apos;s wallet.</p>
+          <h1>QR Code Verification</h1>
+          <p className="page-subtitle">Choose a QR verification method from the dropdown to verify fee receipt credentials.</p>
         </div>
       </div>
 
       {err && <Alert type="error" title={err.code || 'Verification Error'} hint={err.hint} onClose={() => setErr(null)}>{err.message}</Alert>}
       {scanNote && <Alert type="info" onClose={() => setScanNote(null)}>{scanNote}</Alert>}
 
-      <div className="tabs">
-        <button type="button" className={`tab-btn${tab === 'receipt' ? ' active' : ''}`} onClick={() => setTab('receipt')}>
-          QR &amp; Receipt ID Verification
-        </button>
-        <button type="button" className={`tab-btn${tab === 'ssi' ? ' active' : ''}`} onClick={() => { stopCamera(); setTab('ssi'); }}>
-          SSI Proof Request (eidStack Wallet QR)
-        </button>
+      <div className="card mb-4">
+        <div className="field" style={{ maxWidth: 420 }}>
+          <label>Select QR Verification Option</label>
+          <select value={qrMode} onChange={(e) => handleModeChange(e.target.value)}>
+            <option value="camera">Scan Receipt QR (Camera)</option>
+            <option value="upload">Upload Receipt QR Image</option>
+            <option value="ssi">Generate SSI Proof Request QR (eidStack Wallet)</option>
+          </select>
+        </div>
       </div>
 
-      {tab === 'receipt' && (
+      {qrMode !== 'ssi' ? (
         <div className="grid-2">
           <div className="card">
             <div className="card-header">
-              <h3>Scan QR or Enter Receipt ID</h3>
-              <div className="btn-row">
-                {!scanning ? (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={startCameraScan}>
-                    Scan QR (Camera)
-                  </button>
-                ) : (
-                  <button type="button" className="btn btn-danger btn-sm" onClick={stopCamera}>
-                    Stop Camera
-                  </button>
-                )}
-                <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                  Upload QR Image
-                  <input type="file" accept="image/*" hidden onChange={handleQrImageUpload} />
-                </label>
-              </div>
+              <h3>{qrMode === 'camera' ? 'Camera QR Scanner' : 'Upload QR Code Image'}</h3>
             </div>
 
-            {scanning && (
-              <div className="mb-3" style={{ textAlign: 'center', background: '#0f172a', borderRadius: 8, padding: 10 }}>
-                <video ref={videoRef} playsInline muted style={{ width: '100%', maxHeight: 240, borderRadius: 6 }} />
-                <div style={{ color: '#cbd5e1', fontSize: 12, marginTop: 6 }}>Point camera at the Receipt Verify QR code…</div>
+            {qrMode === 'camera' && (
+              <div>
+                <div className="btn-row mb-3">
+                  {!scanning ? (
+                    <button type="button" className="btn btn-primary" onClick={startCameraScan} disabled={busy}>
+                      Start Camera QR Scan
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-danger" onClick={stopCamera}>
+                      Stop Camera
+                    </button>
+                  )}
+                </div>
+                {scanning ? (
+                  <div style={{ textAlign: 'center', background: '#0f172a', borderRadius: 8, padding: 10 }}>
+                    <video ref={videoRef} playsInline muted style={{ width: '100%', maxHeight: 260, borderRadius: 6 }} />
+                    <div style={{ color: '#cbd5e1', fontSize: 12, marginTop: 6 }}>Point camera at the Receipt QR code…</div>
+                  </div>
+                ) : (
+                  <div className="empty-state">Click &quot;Start Camera QR Scan&quot; to verify a student&apos;s receipt QR code.</div>
+                )}
               </div>
             )}
 
-            <form onSubmit={verifyReceipt} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="field">
-                <label>Receipt ID or Scanned QR Link *</label>
-                <input
-                  required
-                  value={receiptForm.receiptId}
-                  onChange={(e) => setReceiptForm({ ...receiptForm, receiptId: e.target.value })}
-                  placeholder="RCPT-2026-DEMO01 or paste QR URL"
-                />
+            {qrMode === 'upload' && (
+              <div>
+                <label className="btn btn-primary" style={{ cursor: 'pointer' }}>
+                  {busy ? 'Verifying QR…' : 'Choose Receipt QR Image (.png / .jpg)'}
+                  <input type="file" accept="image/*" hidden onChange={handleQrImageUpload} disabled={busy} />
+                </label>
+                <div className="field-hint mt-2">
+                  Upload a screenshot or photo of the student&apos;s receipt QR code to verify its authenticity.
+                </div>
               </div>
-              <div className="field">
-                <label>Claimed Roll Number (optional — catches altered printouts)</label>
-                <input value={receiptForm.rollNumber} onChange={(e) => setReceiptForm({ ...receiptForm, rollNumber: e.target.value })} placeholder="23B-CSM-001" />
-              </div>
-              <div className="field">
-                <label>Claimed Amount Paid (optional — catches edited amounts)</label>
-                <input type="number" step="0.01" value={receiptForm.amountPaid} onChange={(e) => setReceiptForm({ ...receiptForm, amountPaid: e.target.value })} placeholder="2500.00" />
-              </div>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? 'Checking integrity…' : 'Verify Authenticity'}
-              </button>
-            </form>
+            )}
           </div>
 
           <div className="card">
-            <div className="card-header"><h3>Verification Result</h3></div>
+            <div className="card-header"><h3>QR Verification Result</h3></div>
             {!receiptResult ? (
-              <div className="empty-state">Scan a Receipt QR, upload a QR screenshot, or enter a Receipt ID to check authenticity and SHA-256 + HMAC integrity.</div>
+              <div className="empty-state">Scan or upload a Receipt QR code to view verification status.</div>
             ) : receiptResult.valid ? (
               <div>
                 <div className="verify-hero-valid">
                   <h3 style={{ color: '#047857' }}>✓ VALID &amp; UNMODIFIED RECEIPT</h3>
-                  <p style={{ margin: '4px 0 0', fontSize: 13 }}>Institutional record and cryptographic signature match.</p>
+                  <p style={{ margin: '4px 0 0', fontSize: 13 }}>Cryptographic SHA-256 &amp; HMAC signature verified.</p>
                 </div>
                 <div className="form-grid mt-3">
                   <div><div className="text-muted" style={{ fontSize: 11.5 }}>RECEIPT ID</div><strong className="mono">{receiptResult.receipt.receiptId}</strong></div>
@@ -347,15 +316,13 @@ export default function VerifierProofPage() {
             )}
           </div>
         </div>
-      )}
-
-      {tab === 'ssi' && (
+      ) : (
         <div className="grid-2">
           <div className="card">
-            <div className="card-header"><h3>Create SSI Proof Request (QR Code)</h3></div>
+            <div className="card-header"><h3>Generate SSI Proof Request QR</h3></div>
             <form onSubmit={createProof} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="field">
-                <label>Accepted Credential Definition ID *</label>
+                <label>Credential Definition ID *</label>
                 <input required value={credDefId} onChange={(e) => setCredDefId(e.target.value)} list="verifier-creddefs" placeholder="did:indy:bcovrin:test:.../CLAIM_DEF/..." />
                 <datalist id="verifier-creddefs">
                   {credDefs.map((cd) => {
@@ -366,7 +333,7 @@ export default function VerifierProofPage() {
               </div>
 
               <div className="field">
-                <label>Selective Disclosure Attributes (wallet shares ONLY these)</label>
+                <label>Attributes to Request</label>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                   {DEFAULT_ATTRS.map((a) => (
                     <label key={a} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, padding: '4px 8px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 6 }}>
@@ -375,25 +342,10 @@ export default function VerifierProofPage() {
                     </label>
                   ))}
                 </div>
-                <input className="mt-2" value={customAttr} onChange={(e) => setCustomAttr(e.target.value)} placeholder="Extra comma-separated attributeNames (optional)" />
               </div>
 
               <div className="field">
-                <label>Optional Predicate (zero-knowledge numeric check)</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 100px', gap: 6 }}>
-                  <input value={predicate.name} onChange={(e) => setPredicate({ ...predicate, name: e.target.value })} placeholder="e.g. amountPaid" />
-                  <select value={predicate.pType} onChange={(e) => setPredicate({ ...predicate, pType: e.target.value })}>
-                    <option value=">=">&gt;=</option>
-                    <option value="<=">&lt;=</option>
-                    <option value=">">&gt;</option>
-                    <option value="<">&lt;</option>
-                  </select>
-                  <input type="number" value={predicate.pValue} onChange={(e) => setPredicate({ ...predicate, pValue: e.target.value })} placeholder="1000" />
-                </div>
-              </div>
-
-              <div className="field">
-                <label>Comment Shown to Wallet Holder</label>
+                <label>Comment Shown in Student Wallet</label>
                 <input value={comment} onChange={(e) => setComment(e.target.value)} />
               </div>
 
@@ -422,7 +374,6 @@ export default function VerifierProofPage() {
                 <div className="qr-box">
                   <StatusBadge status={proofStatus?.outcome || proofStatus?.state || 'request-sent'} />
                   {proofSession.qrDataUrl && <img src={proofSession.qrDataUrl} alt="Proof Request QR" />}
-                  <div className="mono" style={{ fontSize: 11.5 }}>{proofSession.shortUrl}</div>
                   <div className="text-muted" style={{ fontSize: 12 }}>Proof Record ID: <span className="mono">{proofSession.proofRecordId}</span></div>
                 </div>
 
@@ -461,7 +412,7 @@ export default function VerifierProofPage() {
 
                 {proofStatus?.state === 'abandoned' && (
                   <div className="mt-3">
-                    <Alert type="warning" title="Proof Declined">The holder declined or abandoned this proof request. Send a new request.</Alert>
+                    <Alert type="warning" title="Proof Declined">The student declined or abandoned this proof request. Send a new request.</Alert>
                   </div>
                 )}
               </div>
