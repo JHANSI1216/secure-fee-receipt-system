@@ -18,14 +18,22 @@ const { isEmailConfigured, sendOtpEmail } = require('../services/emailService');
 const { generateQrDataUrl } = require('../services/qrService');
 
 const router = express.Router();
-const qrLoginSessions = new Map();
 const usedHumanNonces = new Set();
+let qrTableReady = false;
 
-function pruneQrSessions() {
-  const cutoff = Date.now() - 10 * 60 * 1000;
-  for (const [k, v] of qrLoginSessions.entries()) {
-    if (v.createdAt < cutoff) qrLoginSessions.delete(k);
-  }
+async function ensureQrTable() {
+  if (qrTableReady) return;
+  await query(`
+    CREATE TABLE IF NOT EXISTS qr_login_sessions (
+      qr_token VARCHAR(120) PRIMARY KEY,
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status VARCHAR(20) NOT NULL DEFAULT 'pending',
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await query(`DELETE FROM qr_login_sessions WHERE expires_at < NOW()`);
+  qrTableReady = true;
 }
 
 async function verifyHumanCheck({ challengeToken, answer, recaptchaToken }) {
@@ -281,7 +289,7 @@ router.post('/login', async (req, res, next) => {
 // QR Login — Step 1: Create Login QR Session (Human Verification + Role/Email check)
 router.post('/qr/request', async (req, res, next) => {
   try {
-    pruneQrSessions();
+    await ensureQrTable();
     const { email, role, challengeToken, answer, recaptchaToken } = req.body || {};
     if (!email) {
       return res.status(400).json({ success: false, message: 'Email is required.' });
@@ -331,15 +339,15 @@ router.post('/qr/request', async (req, res, next) => {
     }
 
     const qrToken = crypto.randomBytes(24).toString('hex');
-    const approveUrl = `${env.clientUrl}/qr-approve?token=${encodeURIComponent(qrToken)}`;
+    const origin = req.headers.origin || (req.headers.host ? `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers.host}` : env.clientUrl);
+    const approveUrl = `${String(origin).replace(/\/+$/, '')}/qr-approve?token=${encodeURIComponent(qrToken)}`;
     const qrDataUrl = await generateQrDataUrl(approveUrl);
 
-    qrLoginSessions.set(qrToken, {
-      qrToken,
-      user: userRow,
-      status: 'pending',
-      createdAt: Date.now(),
-    });
+    await query(
+      `INSERT INTO qr_login_sessions (qr_token, user_id, status, expires_at)
+       VALUES ($1, $2, 'pending', NOW() + INTERVAL '10 minutes')`,
+      [qrToken, userRow.id]
+    );
 
     await logAudit({
       req,
@@ -366,59 +374,91 @@ router.post('/qr/request', async (req, res, next) => {
 });
 
 // QR Login — Step 2a: Info for mobile approval screen
-router.get('/qr/info', (req, res) => {
-  pruneQrSessions();
-  const { token } = req.query;
-  const session = token ? qrLoginSessions.get(String(token)) : null;
-  if (!session) {
-    return res.status(404).json({ success: false, message: 'QR login session expired or invalid.' });
+router.get('/qr/info', async (req, res, next) => {
+  try {
+    await ensureQrTable();
+    const { token } = req.query;
+    if (!token) {
+      return res.status(404).json({ success: false, message: 'QR login session expired or invalid.' });
+    }
+    const r = await query(
+      `SELECT q.status, q.expires_at, u.email, u.full_name, role.name AS role
+       FROM qr_login_sessions q
+       JOIN users u ON u.id = q.user_id
+       JOIN roles role ON role.id = u.role_id
+       WHERE q.qr_token = $1 AND q.expires_at > NOW()`,
+      [String(token)]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ success: false, message: 'QR login session expired or invalid.' });
+    }
+    const row = r.rows[0];
+    res.json({
+      success: true,
+      data: {
+        email: row.email,
+        fullName: row.full_name,
+        role: row.role,
+        status: row.status,
+      },
+    });
+  } catch (err) {
+    next(err);
   }
-  res.json({
-    success: true,
-    data: {
-      email: session.user.email,
-      fullName: session.user.full_name,
-      role: session.user.role,
-      status: session.status,
-    },
-  });
 });
 
 // QR Login — Step 2b: Approve QR session from mobile/scanner
-router.post('/qr/approve', (req, res) => {
-  pruneQrSessions();
-  const { token } = req.body || {};
-  const session = token ? qrLoginSessions.get(String(token)) : null;
-  if (!session) {
-    return res.status(404).json({ success: false, message: 'QR login session expired or invalid.' });
+router.post('/qr/approve', async (req, res, next) => {
+  try {
+    await ensureQrTable();
+    const { token } = req.body || {};
+    if (!token) {
+      return res.status(404).json({ success: false, message: 'QR login session expired or invalid.' });
+    }
+    const upd = await query(
+      `UPDATE qr_login_sessions q
+       SET status = 'approved'
+       FROM users u
+       WHERE q.user_id = u.id AND q.qr_token = $1 AND q.expires_at > NOW()
+       RETURNING u.email`,
+      [String(token)]
+    );
+    if (upd.rowCount === 0) {
+      return res.status(404).json({ success: false, message: 'QR login session expired or invalid.' });
+    }
+    res.json({
+      success: true,
+      message: `Login approved for ${upd.rows[0].email}. You are now signed in on your desktop.`,
+    });
+  } catch (err) {
+    next(err);
   }
-  session.status = 'approved';
-  res.json({
-    success: true,
-    message: `Login approved for ${session.user.email}. You are now signed in on your desktop.`,
-  });
 });
 
 // QR Login — Step 3: Desktop polls status -> signs user in directly once approved (no OTP)
 router.get('/qr/status', async (req, res, next) => {
   try {
-    pruneQrSessions();
+    await ensureQrTable();
     const { token } = req.query;
     if (!token) {
       return res.status(400).json({ success: false, message: 'token is required.' });
     }
-    const session = qrLoginSessions.get(String(token));
-    if (!session) {
+    const r = await query(
+      `SELECT qr_token, user_id, status FROM qr_login_sessions WHERE qr_token = $1 AND expires_at > NOW()`,
+      [String(token)]
+    );
+    if (r.rowCount === 0) {
       return res.status(404).json({ success: false, message: 'QR login session expired or not found.' });
     }
 
+    const session = r.rows[0];
     if (session.status !== 'approved') {
       return res.json({ success: true, data: { status: 'pending' } });
     }
 
-    qrLoginSessions.delete(String(token));
-    await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [session.user.id]);
-    const user = await loadUserWithPermissions(session.user.id);
+    await query(`DELETE FROM qr_login_sessions WHERE qr_token = $1`, [String(token)]);
+    await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [session.user_id]);
+    const user = await loadUserWithPermissions(session.user_id);
     if (!user || !user.is_active) {
       return res.status(403).json({ success: false, message: 'Account is deactivated.' });
     }

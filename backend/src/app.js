@@ -18,7 +18,12 @@ const app = express();
 app.use(
   cors({
     origin: (origin, cb) => {
-      if (!origin || origin === env.clientUrl || env.nodeEnv === 'development') {
+      if (
+        !origin ||
+        origin === env.clientUrl ||
+        origin.endsWith('.vercel.app') ||
+        env.nodeEnv === 'development'
+      ) {
         return cb(null, true);
       }
       return cb(new Error('CORS policy blocked this origin'));
