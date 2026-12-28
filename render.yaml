@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: secure-fee-receipt-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: EIDSTACK_BASE_URL
+        value: https://e-idstack-multitenant.e-idstack.com/api/v1
+      - key: DATABASE_URL
+        sync: false
+      - key: EIDSTACK_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: OTP_SECRET
+        sync: false
+      - key: RECEIPT_HMAC_SECRET
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: PUBLIC_VERIFY_BASE_URL
+        sync: false
