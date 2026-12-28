@@ -48,30 +48,67 @@ export function AuthProvider({ children }) {
     loadSession();
   }, [loadSession]);
 
-  const login = async (email, password) => {
+  const getHumanCheck = async () => {
+    return apiRequest('/api/auth/human-check', { auth: false });
+  };
+
+  const login = async (email, password, role, humanCheck = {}) => {
     const res = await apiRequest('/api/auth/login', {
       method: 'POST',
-      body: { email, password },
+      body: { email, password, role, requireOtp: true, ...humanCheck },
       auth: false,
     });
+    if (res.data?.otpRequired) {
+      return res.data;
+    }
     setToken(res.data.token);
     setUser(res.data.user);
     await refreshSystemStatus();
-    return res.data.user;
+    return { otpRequired: false, user: res.data.user };
   };
 
-  const requestPasswordlessOtp = async (email) => {
-    return apiRequest('/api/auth/passwordless/request', {
+  const requestQrLogin = async (email, role, humanCheck = {}) => {
+    return apiRequest('/api/auth/qr/request', {
       method: 'POST',
-      body: { email },
+      body: { email, role, ...humanCheck },
       auth: false,
     });
   };
 
-  const verifyPasswordlessOtp = async ({ email, code, magicToken }) => {
+  const checkQrLoginStatus = async (token) => {
+    return apiRequest(`/api/auth/qr/status?token=${encodeURIComponent(token)}`, {
+      auth: false,
+    });
+  };
+
+  const requestPasswordReset = async (email, role, humanCheck = {}) => {
+    return apiRequest('/api/auth/forgot-password/request', {
+      method: 'POST',
+      body: { email, role, ...humanCheck },
+      auth: false,
+    });
+  };
+
+  const confirmPasswordReset = async ({ email, code, newPassword, role }) => {
+    return apiRequest('/api/auth/forgot-password/reset', {
+      method: 'POST',
+      body: { email, code, newPassword, role },
+      auth: false,
+    });
+  };
+
+  const requestPasswordlessOtp = async (email, role) => {
+    return apiRequest('/api/auth/passwordless/request', {
+      method: 'POST',
+      body: { email, ...(role ? { role } : {}) },
+      auth: false,
+    });
+  };
+
+  const verifyPasswordlessOtp = async ({ email, code, magicToken, role }) => {
     const res = await apiRequest('/api/auth/passwordless/verify', {
       method: 'POST',
-      body: { email, code, magicToken },
+      body: { email, code, magicToken, ...(role ? { role } : {}) },
       auth: false,
     });
     setToken(res.data.token);
@@ -112,7 +149,12 @@ export function AuthProvider({ children }) {
         loading,
         systemStatus,
         refreshSystemStatus,
+        getHumanCheck,
         login,
+        requestQrLogin,
+        checkQrLoginStatus,
+        requestPasswordReset,
+        confirmPasswordReset,
         requestPasswordlessOtp,
         verifyPasswordlessOtp,
         registerStudent,

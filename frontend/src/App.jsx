@@ -4,6 +4,7 @@ import { useAuth, ROLE_HOME } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 import LoginPage from './pages/LoginPage';
+import QrApprovePage from './pages/QrApprovePage';
 import ProfilePage from './pages/ProfilePage';
 
 import AdminDashboard from './pages/AdminDashboard';
@@ -33,6 +34,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/qr-approve" element={<QrApprovePage />} />
 
       {/* Admin */}
       <Route path="/admin" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />

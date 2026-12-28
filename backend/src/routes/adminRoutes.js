@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const env = require('../config/env');
 const { query, withTransaction } = require('../db/pool');
@@ -87,13 +88,17 @@ router.get('/users', authenticate, requirePermission('admin:users'), async (req,
 router.post('/users', authenticate, requirePermission('admin:users'), async (req, res, next) => {
   try {
     const { fullName, email, password, role, rollNumber, department, phone } = req.body || {};
-    if (!fullName || !email || !password || !role) {
-      return res.status(400).json({ success: false, message: 'fullName, email, password, and role are required.' });
+    if (!fullName || !email || !role) {
+      return res.status(400).json({ success: false, message: 'fullName, email, and role are required.' });
     }
     const roleRes = await query(`SELECT id FROM roles WHERE name = $1`, [String(role)]);
     if (roleRes.rowCount === 0) {
       return res.status(400).json({ success: false, message: 'Invalid role. Must be admin, issuer, verifier, or student.' });
     }
+
+    const effectivePassword = password && String(password).length >= 6
+      ? String(password)
+      : crypto.randomBytes(24).toString('hex');
 
     const created = await query(
       `INSERT INTO users (full_name, email, password_hash, role_id, roll_number, department, phone)
@@ -102,7 +107,7 @@ router.post('/users', authenticate, requirePermission('admin:users'), async (req
       [
         String(fullName).trim(),
         String(email).trim().toLowerCase(),
-        hashPassword(password),
+        hashPassword(effectivePassword),
         roleRes.rows[0].id,
         rollNumber ? String(rollNumber).trim().toUpperCase() : null,
         department ? String(department).trim() : null,
